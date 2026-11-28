@@ -16,7 +16,8 @@
   var N = COLS * ROWS;
 
   var GREY = "#e3ded2";
-  var YELLOW = "#e8b53a";
+  var BLUE = "#4b8fd0";
+  var GOLD = "#c9962b";
   var GREEN = "#3d9860";
   var RED = "#cb4a46";
   var INK = "#2a2620";
@@ -42,7 +43,8 @@
   var hint = document.getElementById("hint");
   var progressText = document.getElementById("progress-text");
   var barKnown = document.getElementById("bar-known");
-  var barWrite = document.getElementById("bar-write");
+  var barLearning = document.getElementById("bar-learning");
+  var barMastered = document.getElementById("bar-mastered");
   var searchInput = document.getElementById("search");
   var searchCount = document.getElementById("search-count");
   var nowDot = document.querySelector("#now .dot");
@@ -64,7 +66,7 @@
   var hzFonts = [], pyFonts = [];
   var hzLists = [], pyLists = [];
 
-  var counts = { known: 0, writing: 0 };
+  var counts = { learning: 0, known: 0, mastered: 0 };
   var levelCounts = {};
 
   var showPinyin = true;
@@ -105,7 +107,7 @@
     }
 
     D.levels.forEach(function (lv) {
-      levelCounts[lv.n] = { known: 0, writing: 0, total: 0 };
+      levelCounts[lv.n] = { learning: 0, known: 0, mastered: 0, total: 0 };
       lv.tint = mix(lv.color, GREY, 0.34);
       lv.bandFill = rgba(lv.color, 0.16);
       lv.bandEdge = rgba(lv.color, 0.92);
@@ -169,33 +171,36 @@
     state[i] = s;
     var lc = levelCounts[levelOf[i]];
     if (prev === 1) { counts.known--; lc.known--; }
-    else if (prev === 3) { counts.writing--; lc.writing--; }
+    else if (prev === 3) { counts.learning--; lc.learning--; }
+    else if (prev === 4) { counts.mastered--; lc.mastered--; }
     if (s === 1) { counts.known++; lc.known++; }
-    else if (s === 3) { counts.writing++; lc.writing++; }
+    else if (s === 3) { counts.learning++; lc.learning++; }
+    else if (s === 4) { counts.mastered++; lc.mastered++; }
     updateStats();
     scheduleSave();
     requestDraw();
   }
 
-  /* index = current state, value = next: grey -> yellow -> green -> grey */
-  var NEXT_MARK = [3, 0, 0, 1];
+  /* index = current state, value = next: unknown -> learning -> known -> mastered -> unknown */
+  var NEXT_MARK = [3, 4, 0, 1, 0];
   function cycle(i) { applyState(i, NEXT_MARK[state[i] || 0]); }
 
   function updateStats() {
-    progressText.textContent = fmt(counts.known) + " / " + fmt(D.total);
+    progressText.textContent = fmt(counts.known + counts.mastered) + " / " + fmt(D.total);
+    barLearning.style.width = (counts.learning / D.total) * 100 + "%";
     barKnown.style.width = (counts.known / D.total) * 100 + "%";
-    barWrite.style.width = (counts.writing / D.total) * 100 + "%";
+    barMastered.style.width = (counts.mastered / D.total) * 100 + "%";
 
     D.levels.forEach(function (lv) {
       var chip = document.querySelector('.chip[data-lv="' + lv.n + '"]');
       if (!chip) return;
       var lc = levelCounts[lv.n];
       chip.querySelector(".mini i").style.width =
-        ((lc.known + lc.writing) / lc.total) * 100 + "%";
+        ((lc.learning + lc.known + lc.mastered) / lc.total) * 100 + "%";
       chip.querySelector(".num").textContent = fmt(lc.known) + "/" + fmt(lc.total);
-      chip.title = "Level " + lv.label + " · " + fmt(lc.known) + " known · " +
-        fmt(lc.writing) + " to write · " +
-        fmt(lc.total - lc.known - lc.writing) + " new";
+      chip.title = "Level " + lv.label + " · " + fmt(lc.learning) + " learning · " +
+        fmt(lc.known) + " known · " + fmt(lc.mastered) + " mastered · " +
+        fmt(lc.total - lc.learning - lc.known - lc.mastered) + " unknown";
     });
   }
 
@@ -220,12 +225,13 @@
     for (var k in data) {
       var i = +k, s = data[k];
       if (!(i >= 0 && i < N) || !hz[i]) continue;
-      if (s === 2) { s = 3; migrated = true; }   /* old "to review" marks become "to write" */
-      if (!(s === 1 || s === 3)) continue;
+      if (s === 2) { s = 3; migrated = true; }   /* old red "to review" marks become learning */
+      if (!(s === 1 || s === 3 || s === 4)) continue;
       state[i] = s;
       var lc = levelCounts[levelOf[i]];
       if (s === 1) { counts.known++; lc.known++; }
-      else if (s === 3) { counts.writing++; lc.writing++; }
+      else if (s === 3) { counts.learning++; lc.learning++; }
+      else { counts.mastered++; lc.mastered++; }
     }
     if (migrated) save();
   }
@@ -318,9 +324,10 @@
       var lc = levelCounts[lv.n];
 
       drawPass(ca, cb, ra, rb, 0, far ? lv.tint : GREY, round,
-               lc.known + lc.writing === lc.total);
+               lc.learning + lc.known + lc.mastered === lc.total);
       if (lc.known) drawPass(ca, cb, ra, rb, 1, GREEN, round, false);
-      if (lc.writing) drawPass(ca, cb, ra, rb, 3, YELLOW, round, false);
+      if (lc.learning) drawPass(ca, cb, ra, rb, 3, BLUE, round, false);
+      if (lc.mastered) drawPass(ca, cb, ra, rb, 4, GOLD, round, false, true);
     }
 
     /* ---- level borders, drawn over the cards so they stay crisp ---- */
@@ -369,7 +376,7 @@
           idx = list[k];
           row = (idx / COLS) | 0;
           col = idx - row * COLS;
-          ctx.fillStyle = state[idx] === 3 ? "#3b2c07" : (state[idx] ? "#fff" : INK);
+          ctx.fillStyle = state[idx] === 4 ? "#3b2c07" : (state[idx] ? "#fff" : INK);
           ctx.fillText(hz[idx], col * CW + CW / 2, row * CH + CH / 2 + offset);
         }
       }
@@ -383,7 +390,7 @@
             idx = list[k];
             row = (idx / COLS) | 0;
             col = idx - row * COLS;
-            ctx.fillStyle = state[idx] === 3 ? "rgba(59,44,7,.78)" : (state[idx] ? "rgba(255,255,255,.88)" : "rgba(42,38,32,.66)");
+            ctx.fillStyle = state[idx] === 4 ? "rgba(59,44,7,.78)" : (state[idx] ? "rgba(255,255,255,.88)" : "rgba(42,38,32,.66)");
             ctx.fillText(py[idx], col * CW + CW / 2, row * CH + CH / 2 + 11.5);
           }
         }
@@ -436,8 +443,28 @@
     updateMinimap(v);
   }
 
-  function drawPass(ca, cb, ra, rb, wanted, color, round, skip) {
+  function drawPass(ca, cb, ra, rb, wanted, color, round, skip, gradient) {
     if (skip) return;
+
+    if (gradient && round) {
+      for (var gr = ra; gr <= rb; gr++) {
+        var goff = gr * COLS, gy = gr * CH + 2;
+        for (var gc = ca; gc <= cb; gc++) {
+          var gi = goff + gc;
+          if (!hz[gi] || state[gi] !== wanted) continue;
+          var g = ctx.createLinearGradient(0, gy, 0, gy + CARD_H);
+          g.addColorStop(0, "#f7dd93");
+          g.addColorStop(0.55, "#e3bb52");
+          g.addColorStop(1, "#c1902a");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          roundRectPath(gc * CW + 2, gy, CARD_W, CARD_H, CARD_R);
+          ctx.fill();
+        }
+      }
+      return;
+    }
+
     ctx.fillStyle = color;
     ctx.beginPath();
     for (var r = ra; r <= rb; r++) {
@@ -775,8 +802,10 @@
   document.addEventListener("keydown", function (e) {
     if (!focusOpen) return;
     if (e.key === "Escape") { closeFocus(); e.preventDefault(); }
-    else if (e.key === "1") { applyState(focusIndex, 1); closeFocus(); e.preventDefault(); }
+    else if (e.key === "1") { applyState(focusIndex, 0); closeFocus(); e.preventDefault(); }
     else if (e.key === "2") { applyState(focusIndex, 3); closeFocus(); e.preventDefault(); }
+    else if (e.key === "3") { applyState(focusIndex, 1); closeFocus(); e.preventDefault(); }
+    else if (e.key === "4") { applyState(focusIndex, 4); closeFocus(); e.preventDefault(); }
   });
 
   /* ------------------------------------------------------------- UI wiring */
@@ -828,14 +857,16 @@
   });
 
   document.getElementById("reset").addEventListener("click", function () {
-    if (!counts.known && !counts.writing) return;
+    if (!counts.learning && !counts.known && !counts.mastered) return;
     if (!window.confirm("Clear all colour marks? This cannot be undone.")) return;
     state.fill(0);
+    counts.learning = 0;
     counts.known = 0;
-    counts.writing = 0;
+    counts.mastered = 0;
     Object.keys(levelCounts).forEach(function (k) {
+      levelCounts[k].learning = 0;
       levelCounts[k].known = 0;
-      levelCounts[k].writing = 0;
+      levelCounts[k].mastered = 0;
     });
     updateStats();
     requestDraw();
@@ -1056,22 +1087,21 @@
   var quizLevel = document.getElementById("quiz-level");
   var quizLevelText = document.getElementById("quiz-level-text");
   var quizCount = document.getElementById("quiz-count");
-  var quizRevealBtn = document.getElementById("quiz-reveal");
-  var quizNextBtn = document.getElementById("quiz-next");
-  var quizKnownBtn = document.getElementById("quiz-known");
+  var quizTap = document.getElementById("quiz-tap");
+  var quizStatusRow = document.getElementById("quiz-status");
   var quizStroke = document.getElementById("quiz-stroke");
   var quizStrokeLinks = document.getElementById("quiz-stroke-links");
   var quizEmptyTitle = document.getElementById("quiz-empty-title");
   var quizEmptyText = document.getElementById("quiz-empty-text");
   var quizEmptyBtn = document.getElementById("quiz-empty-btn");
   var quizModeEl = document.querySelector(".quiz-mode");
-  var quizSubEl = document.getElementById("quiz-sub");
+  var filterStatusEl = document.getElementById("filter-status");
+  var filterLevelEl = document.getElementById("filter-level");
 
-  var quiz = { queue: [], pos: 0, revealed: false, mode: "chars" };
-  var quizMode = "chars";
-  var fullPass = "chars";   /* full review asks either by recognising or by writing */
-  var radByChar = {};
-  RADICALS.forEach(function (r) { radByChar[r.r] = r; });
+  var quiz = { queue: [], pos: 0, revealed: false };
+  var quizMode = "recognize";      /* recognize | writing | mixed */
+  var quizStatusFilter = "all";    /* all | learning | known */
+  var quizLevels = [];             /* empty = every level */
 
   function shuffle(list) {
     for (var i = list.length - 1; i > 0; i--) {
@@ -1081,106 +1111,143 @@
     return list;
   }
 
-  function setQuizMode(mode, rebuild) {
-    quizMode = mode;
-    var btns = quizModeEl.querySelectorAll("[data-mode]");
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("is-on", btns[i].dataset.mode === mode);
+  function buildLevelFilter() {
+    var html = '<span class="filter-label">Level</span>' +
+      '<button data-lv="0" class="is-on">All</button>';
+    D.levels.forEach(function (lv) {
+      html += '<button data-lv="' + lv.n + '">' + lv.label + "</button>";
+    });
+    filterLevelEl.innerHTML = html;
+  }
+
+  function levelLabel() {
+    if (!quizLevels.length) return "all levels";
+    var names = quizLevels.slice().sort(function (a, b) { return a - b; }).map(function (n) {
+      var lv = D.levels.filter(function (l) { return l.n === n; })[0];
+      return lv ? lv.label : n;
+    });
+    return "level" + (names.length > 1 ? "s " : " ") + names.join(", ");
+  }
+
+  function syncQuizUI() {
+    var i, btns;
+    btns = quizModeEl.querySelectorAll("[data-mode]");
+    for (i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("is-on", btns[i].dataset.mode === quizMode);
     }
-    quizSubEl.hidden = mode !== "full";
-    try { localStorage.setItem("hsk3.quizmode", mode); } catch (e) {}
-    if (rebuild) startQuiz();
+    btns = filterStatusEl.querySelectorAll("[data-status]");
+    for (i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("is-on", btns[i].dataset.status === quizStatusFilter);
+    }
+    btns = filterLevelEl.querySelectorAll("[data-lv]");
+    for (i = 0; i < btns.length; i++) {
+      var lv = +btns[i].dataset.lv;
+      btns[i].classList.toggle("is-on", lv === 0 ? !quizLevels.length : quizLevels.indexOf(lv) !== -1);
+    }
+  }
+
+  function applyQuizPrefs() {
+    var m = "recognize", st = "all", levels = [];
+    try {
+      m = localStorage.getItem("hsk3.quizmode") || "recognize";
+      st = localStorage.getItem("hsk3.quizstatus") || "all";
+      levels = JSON.parse(localStorage.getItem("hsk3.quizlevels") || "[]");
+    } catch (e) {}
+    if (["recognize", "writing", "mixed"].indexOf(m) === -1) m = "recognize";
+    if (["all", "learning", "known"].indexOf(st) === -1) st = "all";
+    if (!Array.isArray(levels)) levels = [];
+    levels = levels.filter(function (n) { return n >= 1 && n <= 7; });
+    if (levels.length >= 7) levels = [];
+    quizMode = m;
+    quizStatusFilter = st;
+    quizLevels = levels;
+    syncQuizUI();
+  }
+
+  function saveQuizPrefs() {
+    try {
+      localStorage.setItem("hsk3.quizmode", quizMode);
+      localStorage.setItem("hsk3.quizstatus", quizStatusFilter);
+      localStorage.setItem("hsk3.quizlevels", JSON.stringify(quizLevels));
+    } catch (e) {}
+  }
+
+  function matchesStatus(st) {
+    if (quizStatusFilter === "learning") return st === 3;
+    if (quizStatusFilter === "known") return st === 1;
+    return st === 1 || st === 3 || st === 4;   /* every marked card, never unknown */
+  }
+
+  function directionFor() {
+    if (quizMode === "writing") return "writing";
+    if (quizMode === "mixed") return Math.random() < 0.5 ? "writing" : "chars";
+    return "chars";
   }
 
   quizModeEl.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-mode]");
     if (!btn || btn.dataset.mode === quizMode) return;
-    setQuizMode(btn.dataset.mode, true);
+    quizMode = btn.dataset.mode;
+    syncQuizUI();
+    saveQuizPrefs();
+    startQuiz();
   });
 
-  function setFullPass(pass, rebuild) {
-    fullPass = pass;
-    var btns = quizSubEl.querySelectorAll("[data-sub]");
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("is-on", btns[i].dataset.sub === pass);
+  filterStatusEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-status]");
+    if (!btn || btn.dataset.status === quizStatusFilter) return;
+    quizStatusFilter = btn.dataset.status;
+    syncQuizUI();
+    saveQuizPrefs();
+    startQuiz();
+  });
+
+  filterLevelEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-lv]");
+    if (!btn) return;
+    var lv = +btn.dataset.lv;
+
+    if (lv === 0) {
+      if (!quizLevels.length) return;
+      quizLevels = [];
+    } else {
+      var at = quizLevels.indexOf(lv);
+      if (at === -1) quizLevels.push(lv);
+      else quizLevels.splice(at, 1);
+      if (quizLevels.length === D.levels.length) quizLevels = [];
     }
-    try { localStorage.setItem("hsk3.fullpass", pass); } catch (e) {}
-    if (rebuild) startQuiz();
-  }
-
-  quizSubEl.addEventListener("click", function (e) {
-    var btn = e.target.closest("[data-sub]");
-    if (!btn || btn.dataset.sub === fullPass) return;
-    setFullPass(btn.dataset.sub, true);
+    syncQuizUI();
+    saveQuizPrefs();
+    startQuiz();
   });
+
+  quizEmptyBtn.addEventListener("click", function () { setPage("map"); });
 
   function emptyState() {
-    var map = {
-      chars: {
-        title: "No cards to practise yet",
-        text: "Mark words <b>To write</b> (yellow) on the map — click a card and choose " +
-              "<i>To write</i>, or switch on <b>Quick mark</b> and click once.",
-        btn: "Go to the map",
-        page: "map"
-      },
-      writing: {
-        title: "No cards to practise writing yet",
-        text: "Mark words <b>To write</b> (yellow) on the map — click a card and choose " +
-              "<i>To write</i>, or switch on <b>Quick mark</b> and click once.",
-        btn: "Go to the map",
-        page: "map"
-      },
-      full: {
-        title: "Nothing known to review yet",
-        text: "Full review practises the words marked <b>Known</b> (green) — pick whether to " +
-              "<i>recognise</i> or <i>write</i> them above the card. Mark a few words green first.",
-        btn: "Go to the map",
-        page: "map"
-      },
-      radicals: {
-        title: "No radicals to review yet",
-        text: "Mark some radicals on the <b>Radicals</b> page — click one until it turns red.",
-        btn: "Go to the radicals",
-        page: "radicals"
-      }
-    }[quizMode];
-
+    var label = quizStatusFilter === "learning" ? "learning" :
+                quizStatusFilter === "known" ? "known" : "marked";
+    var where = quizLevels.length ? " at " + levelLabel() : "";
     quizCard.hidden = true;
     quizEmpty.hidden = false;
-    quizEmptyTitle.textContent = map.title;
-    quizEmptyText.innerHTML = map.text;
-    quizEmptyBtn.textContent = map.btn;
-    quizEmptyBtn.dataset.page = map.page;
+    quizEmptyTitle.textContent = "Nothing to quiz on";
+    quizEmptyText.innerHTML = "There are no <b>" + label + "</b> words" + where +
+      ". Mark some on the map, or widen the filters.";
+    quizEmptyBtn.textContent = "Go to the map";
   }
 
   function startQuiz() {
     var pool = [];
-
-    if (quizMode === "radicals") {
-      for (var i = 0; i < RADICALS.length; i++) {
-        if (radState[RADICALS[i].r] === 2) pool.push({ r: RADICALS[i].r, t: "radical" });
-      }
-    } else if (quizMode === "writing") {
-      for (var w = 0; w < N; w++) if (state[w] === 3 && hz[w]) pool.push({ i: w, t: "writing" });
-    } else if (quizMode === "chars") {
-      /* the yellow cards, asked character -> meaning */
-      for (var c = 0; c < N; c++) if (state[c] === 3 && hz[c]) pool.push({ i: c, t: "chars" });
-    } else if (quizMode === "full") {
-      /* known cards only, asked in the direction picked above the card */
-      for (var f = 0; f < N; f++) {
-        if (state[f] === 1 && hz[f]) {
-          pool.push({ i: f, t: fullPass });
-        }
-      }
-    } else {
-      for (var j = 0; j < N; j++) if (state[j] === 3 && hz[j]) pool.push({ i: j, t: "chars" });
+    for (var i = 0; i < N; i++) {
+      if (!hz[i]) continue;
+      if (quizLevels.length && quizLevels.indexOf(levelOf[i]) === -1) continue;
+      if (!matchesStatus(state[i])) continue;
+      pool.push({ i: i, t: directionFor() });
     }
     shuffle(pool);
 
     quiz.queue = pool;
     quiz.pos = 0;
     quiz.revealed = false;
-    quiz.mode = quizMode;
 
     if (!pool.length) { emptyState(); return; }
     quizEmpty.hidden = true;
@@ -1190,48 +1257,29 @@
 
   function showQuizCard() {
     var item = quiz.queue[quiz.pos];
-    quiz.revealed = false;
-    quizAnswer.hidden = true;
-    quizPromptSub.hidden = true;
-    quizPromptSub.textContent = "";
-    quizRevealBtn.disabled = false;
-    quizKnownBtn.hidden = true;
-    quizStroke.hidden = true;
-    quizStrokeLinks.innerHTML = "";
-    quizCount.textContent = (quiz.pos + 1) + " / " + quiz.queue.length;
-
-    if (item.t === "radical") {
-      var rad = radByChar[item.r];
-      quizLevel.className = "quiz-level";
-      quizLevelText.textContent = "Radical · " + rad.s + " stroke" + (rad.s > 1 ? "s" : "");
-
-      var name = rad.p || "—";
-      quizPrompt.className = "quiz-prompt is-pinyin" +
-        (name.length > 10 ? " long" : "") + (name.length > 18 ? " xlong" : "");
-      quizPrompt.textContent = name;
-
-      quizAMain.className = "quiz-a-main is-glyph";
-      quizAMain.textContent = rad.r;
-      quizASub.textContent = rad.m || "";
-      quizASub.hidden = !rad.m;
-      return;
-    }
-
     var i = item.i;
     var row = (i / COLS) | 0, col = i - row * COLS;
     var lvNum = levelOf[i];
     var lvObj = D.levels.filter(function (l) { return l.n === lvNum; })[0];
     var def = (window.HSK_DEFS && window.HSK_DEFS[row] && window.HSK_DEFS[row][col]) || "";
 
+    quiz.revealed = false;
+    quizAnswer.hidden = true;
+    quizPromptSub.hidden = true;
+    quizPromptSub.textContent = "";
+    quizTap.hidden = false;
+    quizStatusRow.hidden = true;
+    quizStroke.hidden = true;
+    quizStrokeLinks.innerHTML = "";
+    quizCount.textContent = (quiz.pos + 1) + " / " + quiz.queue.length;
+
     quizLevel.className = "quiz-level l" + lvNum;
     quizLevelText.textContent = "Level " + lvObj.label;
 
     if (item.t === "writing") {
-      /* pinyin + meaning first, the character on reveal */
-      var namePy = py[i] || "—";
       quizPrompt.className = "quiz-prompt is-pinyin" +
-        (namePy.length > 10 ? " long" : "") + (namePy.length > 18 ? " xlong" : "");
-      quizPrompt.textContent = namePy;
+        (py[i].length > 10 ? " long" : "") + (py[i].length > 18 ? " xlong" : "");
+      quizPrompt.textContent = py[i] || "—";
 
       quizPromptSub.hidden = false;
       quizPromptSub.textContent = def || "No definition available.";
@@ -1240,31 +1288,54 @@
       quizAMain.textContent = hz[i];
       quizASub.textContent = "";
       quizASub.hidden = true;
-      return;
+    } else {
+      quizPrompt.className = "quiz-prompt" + (hz[i].length > 3 ? " long" : "");
+      quizPrompt.textContent = hz[i];
+
+      quizAMain.className = "quiz-a-main";
+      quizAMain.textContent = py[i];
+      quizASub.textContent = def || "No definition available.";
+      quizASub.hidden = false;
+      quizASub.classList.toggle("empty", !def);
     }
 
-    quizPrompt.className = "quiz-prompt" + (hz[i].length > 3 ? " long" : "");
-    quizPrompt.textContent = hz[i];
-
-    quizAMain.className = "quiz-a-main";
-    quizAMain.textContent = py[i];
-    quizASub.textContent = def || "No definition available.";
-    quizASub.hidden = false;
-    quizASub.classList.toggle("empty", !def);
+    /* which status button is the current one */
+    var btns = quizStatusRow.querySelectorAll("[data-mark]");
+    for (var k = 0; k < btns.length; k++) {
+      btns[k].classList.toggle("is-on", +btns[k].dataset.mark === state[i]);
+    }
   }
+
   function revealQuiz() {
     if (!quiz.queue.length || quiz.revealed) return;
     var item = quiz.queue[quiz.pos];
     quiz.revealed = true;
     quizAnswer.hidden = false;
-    quizRevealBtn.disabled = true;
+    quizTap.hidden = true;
+    quizStatusRow.hidden = false;
+    if (item.t === "writing") showStrokeLinks(hz[item.i]);
+  }
 
-    /* writing cards reveal the character: offer stroke order for each of its characters */
-    if (item && item.t === "writing") showStrokeLinks(hz[item.i]);
+  function matchesFilters(item) {
+    if (!matchesStatus(state[item.i])) return false;
+    if (quizLevels.length && quizLevels.indexOf(levelOf[item.i]) === -1) return false;
+    return true;
+  }
 
-    /* nothing to promote when the card is already known */
-    var already = item && (item.t === "radical" ? radState[item.r] === 1 : state[item.i] === 1);
-    quizKnownBtn.hidden = !!already;
+  function nextQuiz() {
+    if (!quiz.queue.length) return;
+    var tries = 0;
+    do {
+      quiz.pos++;
+      if (quiz.pos >= quiz.queue.length) {
+        shuffle(quiz.queue);
+        quiz.pos = 0;
+      }
+      tries++;
+    } while (!matchesFilters(quiz.queue[quiz.pos]) && tries <= quiz.queue.length);
+
+    if (tries > quiz.queue.length) { startQuiz(); return; }   /* everything moved on */
+    showQuizCard();
   }
 
   function showStrokeLinks(word) {
@@ -1281,39 +1352,29 @@
     quizStroke.hidden = !html;
   }
 
-  function markKnown() {
+  /* tapping the card reveals, tapping again moves on */
+  quizCard.addEventListener("click", function (e) {
+    if (e.target.closest("a")) return;          /* stroke links keep their job */
+    if (!quiz.queue.length) return;
+    if (quiz.revealed) nextQuiz();
+    else revealQuiz();
+  });
+
+  quizStatusRow.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-mark]");
+    if (!btn) return;
+    e.stopPropagation();          /* the card itself must not advance */
+
     var item = quiz.queue[quiz.pos];
     if (!item) return;
-    if (item.t === "radical") {
-      radState[item.r] = 1;
-      saveRadState();
-      renderRadicals();
-    } else {
-      applyState(item.i, 1);
+    var mark = +btn.dataset.mark;
+    applyState(item.i, mark);
+
+    /* stay on this card; just move the highlight */
+    var btns = quizStatusRow.querySelectorAll("[data-mark]");
+    for (var k = 0; k < btns.length; k++) {
+      btns[k].classList.toggle("is-on", +btns[k].dataset.mark === mark);
     }
-
-    /* it is known now, so it leaves this queue */
-    quiz.queue.splice(quiz.pos, 1);
-    if (!quiz.queue.length) { startQuiz(); return; }
-    if (quiz.pos >= quiz.queue.length) { shuffle(quiz.queue); quiz.pos = 0; }
-    showQuizCard();
-  }
-
-  function nextQuiz() {
-    if (!quiz.queue.length) return;
-    quiz.pos++;
-    if (quiz.pos >= quiz.queue.length) {
-      shuffle(quiz.queue);
-      quiz.pos = 0;
-    }
-    showQuizCard();
-  }
-
-  quizRevealBtn.addEventListener("click", revealQuiz);
-  quizNextBtn.addEventListener("click", nextQuiz);
-  quizKnownBtn.addEventListener("click", markKnown);
-  quizEmptyBtn.addEventListener("click", function () {
-    setPage(quizEmptyBtn.dataset.page || "map");
   });
 
   document.addEventListener("keydown", function (e) {
@@ -1325,6 +1386,7 @@
       else revealQuiz();
     }
   });
+
   /* ------------------------------------------------------------- boot */
   function boot() {
     build();
@@ -1334,9 +1396,8 @@
     resize();
 
     try {
-      var savedMode = localStorage.getItem("hsk3.quizmode");
-      if (savedMode && savedMode !== "chars") setQuizMode(savedMode, false);
-      if (localStorage.getItem("hsk3.fullpass") === "writing") setFullPass("writing", false);
+      buildLevelFilter();
+      applyQuizPrefs();
     } catch (e) {}
 
     try {

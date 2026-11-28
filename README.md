@@ -14,7 +14,7 @@ the default), **Radicals** and **Quiz**.
 | Action | Result |
 | --- | --- |
 | Click a card | opens it large, with its pinyin and English translation (no colour change) |
-| **Quick mark** switch on | clicks mark cards instead of opening them: grey → **yellow** (to write) → **green** (known) → grey |
+| **Quick mark** switch on | clicks mark cards instead of opening them: grey → **blue** (learning) → **green** (known) → **gold** (mastered) → grey |
 | Press and hold a card | opens the large card even in quick-mark mode |
 | Drag | move around the map |
 | Scroll / pinch | zoom in and out, centred on the cursor |
@@ -25,12 +25,14 @@ the default), **Radicals** and **Quiz**.
 | **Pinyin** switch | hides or shows pinyin on every card |
 | `↺` | clears every mark |
 
-Three colours, three meanings: **grey** untouched, **yellow** still learning to
-write, **green** known. The progress bar at the top shows both marked shares.
+Four statuses: **grey** unknown, **blue** learning, **green** known, **gold**
+mastered (drawn with a soft gradient). They sit far apart on the colour wheel, so
+they stay distinguishable at map scale. The progress bar at the top shows the
+three marked shares.
 
-The opened card is also the review panel: **Known** and **To write** set the
-colour and close it again (`1` and `2` on the keyboard do the same). `Esc`, the ×
-or a click outside closes it without marking.
+The opened card is also the status panel: **Unknown**, **Learning**, **Known** and
+**Mastered** set the state and close it again (`1`–`4` on the keyboard do the
+same). `Esc`, the × or a click outside closes it without changing anything.
 
 Progress is saved automatically (`localStorage`) and restored on the next visit,
 along with the last position and the state of both switches.
@@ -49,8 +51,7 @@ CC-CEDICT; twelve variant forms (亻, 氵, 扌, 钅…) borrow the reading of th
 character they are a form of.
 
 Click a radical to mark it like a word card: grey → green (known) → red (to
-review) → grey. Radical marks are stored under their own key (`hsk3.rad.v1`) and
-feed the radical quiz.
+review) → grey. Radical marks are stored under their own key (`hsk3.rad.v1`).
 
 A few shapes are taught under a different name than the dictionary's classical
 Kangxi reading — or the dictionary picks a rare reading of a common character —
@@ -66,28 +67,28 @@ Radicals that are also ordinary characters keep their normal reading (一 yī,
 
 ## Quiz
 
-The switcher at the top of the page picks what to study:
+Three tabs sit at the top of the page:
 
-- **Characters** — draws from the words marked **To write** (yellow) and shows the
-  hanzi; **Reveal** adds the pinyin and English meaning.
-- **Writing** — the same yellow cards, the other way round: the prompt is the
-  pinyin and meaning, so you write or recall the character; **Reveal** shows the
-  character itself, with a **Stroke Order** link for each of its characters.
-  The links target a single named tab (`strokeorder`), so the first click opens
-  it and every later click navigates that same tab — handy when it is docked
-  beside the app in a split screen. Close it and the next click opens a new one.
-- **Radicals** — draws from the radicals marked **To review**. The card shows only
-  the **pinyin name** of the radical, so you recall the shape; **Reveal** shows
-  the stroke itself plus its meaning.
-- **Full review** — a recap of everything you already **know**: it draws only from
-  cards marked **Known** (green), and a small switch above the card chooses
-  whether to **Recognise** (hanzi → pinyin + meaning) or **Write**
-  (pinyin + meaning → hanzi). The choice is remembered.
+- **Recognize** — shows the hanzi; reveal brings the pinyin and English meaning.
+- **Writing** — shows the pinyin and meaning, so you write or recall the character;
+  reveal shows the character itself, with a **Stroke Order** link for each of its
+  characters. The links target a single named tab (`strokeorder`), so the first
+  click opens it and every later click navigates that same tab — handy when it is
+  docked beside the app in a split screen. Close it and the next click opens a new one.
+- **Mixed review** — picks a direction at random for each card.
 
-Once the answer is shown, **Mark known** promotes that card to green (leaving the
-current round) without going back to the map. **Next card** moves on, and when the
-pool runs out it reshuffles and starts again. `Enter` (or space) does reveal/next.
-Nothing is scored — it is a flashcard deck, not a test.
+Two filter rows narrow the pool for whichever tab is active:
+
+- **Status** — Learning, Known, or All (everything marked: learning, known and
+  mastered; unknown cards never appear).
+- **Level** — All, or any combination of levels (tap 2 and 3 to quiz only those,
+  tap All to clear).
+
+The card itself is the button: **"Tap to reveal"** flips it, and a second tap moves
+to the next card. `Enter` / `space` do the same. Once revealed, a row of four
+buttons sets the new status — **Unknown / Learning / Known / Mastered** — without
+leaving the card, so you can look at it again; tap once more to move on. Nothing is
+scored; it is a flashcard deck, not a test.
 
 If nothing is marked for the chosen mode, the page explains what to mark and
 links to the right page.
