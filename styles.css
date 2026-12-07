@@ -549,6 +549,14 @@ body {
 body[data-page="map"] #stage { display: block; }
 body[data-page="radicals"] #page-radicals { display: block; }
 body[data-page="quiz"] #page-quiz { display: block; }
+body[data-page="collections"] #page-collections { display: block; }
+
+#page-collections {
+  position: fixed;
+  inset: var(--topbar-h) 0 0 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
 
 body:not([data-page="map"]) .toggles,
 body:not([data-page="map"]) .search,
@@ -1055,3 +1063,222 @@ body:not([data-page="map"]) .now { display: none; }
   .quiz-prompt { font-size: 72px; min-height: 88px; }
   .quiz-prompt.is-pinyin { font-size: 38px; }
 }
+
+
+/* ------------------------------------------------------------------ collections */
+.focus-coll { margin-top: 12px; }
+
+.focus-coll-btn {
+  width: 100%;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(33, 30, 25, 0.12);
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.focus-coll-btn:hover { background: rgba(255, 255, 255, 0.85); }
+.focus-coll-btn .plus { font-weight: 700; margin-right: 3px; opacity: 0.7; }
+
+.focus-coll-panel {
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(33, 30, 25, 0.1), 0 10px 24px rgba(30, 25, 15, 0.12);
+  color: var(--ink);
+}
+.focus-coll-panel[hidden] { display: none; }
+
+.coll-list {
+  max-height: 168px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.coll-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.coll-row:hover { background: rgba(33, 30, 25, 0.06); }
+.coll-row .tick {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px rgba(33, 30, 25, 0.28);
+  color: transparent;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+.coll-row.is-in .tick { background: var(--green); color: #fff; box-shadow: none; }
+.coll-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coll-row .ct { font-size: 10.5px; color: #9a9488; }
+
+.coll-none {
+  margin: 4px 6px 8px;
+  font-size: 11.5px;
+  color: #8b857a;
+}
+
+.coll-new { display: flex; gap: 5px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
+.coll-new input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(33, 30, 25, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(33, 30, 25, 0.1);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.coll-new input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--green); }
+.coll-new button {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---- collections page ---- */
+.coll-new-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.coll-new-row input {
+  flex: 1;
+  min-width: 220px;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+.coll-new-row input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--green); }
+
+.coll-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.coll-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line), 0 6px 20px rgba(30, 25, 15, 0.05);
+}
+.coll-card h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.coll-card .meta {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #9a9488;
+}
+
+.coll-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0 14px;
+  max-height: 132px;
+  overflow: auto;
+}
+.coll-word {
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(33, 30, 25, 0.05);
+  color: var(--ink);
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", serif;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.coll-word:hover { background: rgba(203, 74, 70, 0.16); }
+.coll-word[data-s="1"] { box-shadow: inset 0 0 0 2px var(--green); }
+.coll-word[data-s="3"] { box-shadow: inset 0 0 0 2px var(--blue); }
+.coll-word[data-s="4"] { box-shadow: inset 0 0 0 2px var(--gold); }
+.coll-words-empty { font-size: 11.5px; color: #a09a8e; }
+
+.coll-actions { display: flex; gap: 6px; margin-top: auto; }
+.coll-actions button {
+  flex: 1;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(33, 30, 25, 0.05);
+  color: #3a342b;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.coll-actions button:hover { background: rgba(33, 30, 25, 0.1); }
+.coll-actions button[data-act="quiz"] { background: var(--ink); color: #fff; }
+.coll-actions button[data-act="quiz"]:hover { background: #14110c; }
+.coll-actions button[data-act="delete"]:hover { background: rgba(203, 74, 70, 0.18); color: #a33b38; }
+
+.coll-empty {
+  margin-top: 40px;
+  text-align: center;
+  color: #8b857a;
+}
+.coll-empty h2 { margin: 12px 0 4px; font-size: 17px; color: var(--ink); }
+.coll-empty p { margin: 0 0 16px; font-size: 13px; }
+
+.coll-card.is-preset { background: linear-gradient(180deg, #fffdf7, #fdf7e8); }
+.coll-card h2 .badge {
+  margin-left: 7px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(201, 150, 43, 0.16);
+  color: #8a6416;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+span.coll-word { cursor: default; }
+span.coll-word:hover { background: rgba(33, 30, 25, 0.05); }

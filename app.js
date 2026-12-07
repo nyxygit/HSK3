@@ -732,6 +732,9 @@
     if (focusIndex < 0) return;
     var s = state[focusIndex];
     focusCard.dataset.s = s;
+    openCollPanel(false);
+    renderFocusColl();
+
     var btns = focus.querySelectorAll("[data-mark]");
     for (var k = 0; k < btns.length; k++) {
       btns[k].classList.toggle("on", +btns[k].dataset.mark === s);
@@ -994,6 +997,7 @@
     }
 
     if (name === "radicals") buildRadicals();
+    else if (name === "collections") renderCollections();
     else if (name === "quiz") startQuiz();
     else if (name === "map") {
       /* the canvas is 0×0 while hidden, so size it again on the way back */
@@ -1076,6 +1080,317 @@
     renderRadicals();
   });
 
+  /* ------------------------------------------------------------- collections */
+  var CKEY = "hsk3.coll.v1";
+  var collections = [];
+  var presets = [];
+
+  var focusCollBtn = document.getElementById("focus-coll-btn");
+  var focusCollPanel = document.getElementById("focus-coll-panel");
+  var collListEl = document.getElementById("coll-list");
+  var collNewName = document.getElementById("coll-new-name");
+  var collNewAdd = document.getElementById("coll-new-add");
+  var collGrid = document.getElementById("coll-grid");
+  var collEmptyEl = document.getElementById("coll-empty");
+  var collCreateName = document.getElementById("coll-create-name");
+  var collCreateBtn = document.getElementById("coll-create-btn");
+
+  function loadCollections() {
+    try {
+      var raw = localStorage.getItem(CKEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (!Array.isArray(data)) return;
+      collections = data.filter(function (c) {
+        return c && typeof c.id === "string" && typeof c.name === "string" && Array.isArray(c.items);
+      }).map(function (c) {
+        c.items = c.items.filter(function (i) {
+          return typeof i === "number" && i >= 0 && i < N && hz[i];
+        });
+        return c;
+      });
+    } catch (e) {}
+  }
+
+  function saveCollections() {
+    try { localStorage.setItem(CKEY, JSON.stringify(collections)); } catch (e) {}
+  }
+
+  function allCollections() {
+    return presets.concat(collections);
+  }
+
+  function collectionById(id) {
+    var all = allCollections();
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    return null;
+  }
+
+  /* built-in sets: the most frequent characters that have a single-character card */
+  function buildPresets() {
+    presets = [];
+    if (!window.HSK_PRESETS) return;
+
+    var firstSingle = {};
+    for (var i = 0; i < N; i++) {
+      if (hz[i] && hz[i].length === 1 && !(hz[i] in firstSingle)) firstSingle[hz[i]] = i;
+    }
+
+    window.HSK_PRESETS.forEach(function (p) {
+      var items = [];
+      for (var k = 0; k < p.chars.length; k++) {
+        var idx = firstSingle[p.chars[k]];
+        if (idx !== undefined) items.push(idx);
+      }
+      presets.push({ id: p.id, name: p.name, items: items, preset: true, rank: p.rank });
+    });
+  }
+
+  function createCollection(name) {
+    var clean = String(name || "").trim().slice(0, 40);
+    if (!clean) return null;
+    var c = {
+      id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: clean,
+      items: []
+    };
+    collections.push(c);
+    saveCollections();
+    return c;
+  }
+
+  function inCollection(c, idx) { return c.items.indexOf(idx) !== -1; }
+
+  function toggleCollection(c, idx) {
+    var at = c.items.indexOf(idx);
+    if (at === -1) c.items.push(idx);
+    else c.items.splice(at, 1);
+    saveCollections();
+  }
+
+  function countInCollections(idx) {
+    var n = 0;
+    for (var i = 0; i < collections.length; i++) if (inCollection(collections[i], idx)) n++;
+    return n;
+  }
+
+  /* ---------------------------------------------------- add-to-collection panel */
+  function renderFocusColl() {
+    if (!collListEl) return;
+
+    collListEl.innerHTML = "";
+    if (!collections.length) {
+      var p = document.createElement("p");
+      p.className = "coll-none";
+      p.textContent = "No collections yet — name one below.";
+      collListEl.appendChild(p);
+    } else {
+      collections.forEach(function (c) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "coll-row" + (inCollection(c, focusIndex) ? " is-in" : "");
+        b.dataset.coll = c.id;
+        b.innerHTML = '<span class="tick">\u2713</span><span class="nm"></span><span class="ct"></span>';
+        b.querySelector(".nm").textContent = c.name;
+        b.querySelector(".ct").textContent = c.items.length;
+        collListEl.appendChild(b);
+      });
+    }
+
+    var n = focusIndex >= 0 ? countInCollections(focusIndex) : 0;
+    focusCollBtn.innerHTML = '<span class="plus">+</span>' +
+      (n ? "In " + n + " collection" + (n > 1 ? "s" : "") : "Add to collection");
+  }
+
+  function openCollPanel(open) {
+    focusCollPanel.hidden = !open;
+    focusCollBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      renderFocusColl();
+      collNewName.value = "";
+    }
+  }
+
+  focusCollBtn.addEventListener("click", function () {
+    openCollPanel(focusCollPanel.hidden);
+  });
+
+  collListEl.addEventListener("click", function (e) {
+    var row = e.target.closest("[data-coll]");
+    if (!row) return;
+    var c = collectionById(row.dataset.coll);
+    if (!c || focusIndex < 0) return;
+    toggleCollection(c, focusIndex);
+    renderFocusColl();
+    renderCollections();
+    buildCollectionFilter();
+  });
+
+  function addToNewCollection() {
+    var c = createCollection(collNewName.value);
+    if (!c) { collNewName.focus(); return; }
+    if (focusIndex >= 0) c.items.push(focusIndex);
+    saveCollections();
+    collNewName.value = "";
+    renderFocusColl();
+    renderCollections();
+    buildCollectionFilter();
+  }
+
+  collNewAdd.addEventListener("click", addToNewCollection);
+  collNewName.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); addToNewCollection(); }
+  });
+
+  /* --------------------------------------------------------------- page */
+  function renderCollections() {
+    if (!collGrid) return;
+    collGrid.innerHTML = "";
+    collEmptyEl.hidden = allCollections().length > 0;
+
+    allCollections().forEach(function (c) {
+      var card = document.createElement("article");
+      card.className = "coll-card";
+      card.dataset.coll = c.id;
+
+      if (c.preset) card.classList.add("is-preset");
+
+      var h = document.createElement("h2");
+      h.textContent = c.name;
+      if (c.preset) {
+        var badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = "Built-in";
+        h.appendChild(badge);
+      }
+      card.appendChild(h);
+
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = c.items.length + (c.items.length === 1 ? " word" : " words") +
+        (c.preset ? " · most frequent characters" : "");
+      card.appendChild(meta);
+
+      var words = document.createElement("div");
+      words.className = "coll-words";
+      if (!c.items.length) {
+        var e = document.createElement("span");
+        e.className = "coll-words-empty";
+        e.textContent = "Empty — add words from the map.";
+        words.appendChild(e);
+      } else {
+        c.items.slice(0, 80).forEach(function (idx) {
+          var b = document.createElement(c.preset ? "span" : "button");
+          if (!c.preset) b.type = "button";
+          b.className = "coll-word";
+          b.dataset.idx = idx;
+          b.dataset.s = state[idx];
+          b.title = py[idx] || "";
+          b.textContent = hz[idx];
+          words.appendChild(b);
+        });
+        if (c.items.length > 80) {
+          var more = document.createElement("span");
+          more.className = "coll-words-empty";
+          more.textContent = "+" + (c.items.length - 80) + " more";
+          words.appendChild(more);
+        }
+      }
+      card.appendChild(words);
+
+      var acts = document.createElement("div");
+      acts.className = "coll-actions";
+      var actions = [["quiz", "Quiz"]];
+      if (!c.preset) actions.push(["rename", "Rename"], ["delete", "Delete"]);
+      actions.forEach(function (a) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.dataset.act = a[0];
+        b.textContent = a[1];
+        acts.appendChild(b);
+      });
+      card.appendChild(acts);
+
+      collGrid.appendChild(card);
+    });
+  }
+
+  function deleteCollection(c) {
+    if (c.preset) return;
+    if (!confirm('Delete "' + c.name + '"? The words stay on the map.')) return;
+    var at = collections.indexOf(c);
+    if (at !== -1) collections.splice(at, 1);
+    saveCollections();
+    if (quizCollection === c.id) { quizCollection = ""; saveQuizPrefs(); }
+    renderCollections();
+    buildCollectionFilter();
+    syncQuizUI();
+  }
+
+  function renameCollection(c) {
+    if (c.preset) return;
+    var name = prompt("Rename collection", c.name);
+    if (name === null) return;
+    var clean = String(name).trim().slice(0, 40);
+    if (!clean) return;
+    c.name = clean;
+    saveCollections();
+    renderCollections();
+    buildCollectionFilter();
+  }
+
+  collGrid.addEventListener("click", function (e) {
+    var card = e.target.closest(".coll-card");
+    if (!card) return;
+    var c = collectionById(card.dataset.coll);
+    if (!c) return;
+
+    var word = e.target.closest(".coll-word");
+    if (word) {
+      if (c.preset) return;
+      var idx = +word.dataset.idx;
+      var at = c.items.indexOf(idx);
+      if (at !== -1) c.items.splice(at, 1);
+      saveCollections();
+      renderCollections();
+      buildCollectionFilter();
+      return;
+    }
+
+    var act = e.target.closest("[data-act]");
+    if (!act) return;
+    var kind = act.dataset.act;
+    if (kind === "quiz") {
+      quizCollection = c.id;
+      saveQuizPrefs();
+      syncQuizUI();
+      setPage("quiz");
+      startQuiz();
+    } else if (kind === "rename") {
+      renameCollection(c);
+    } else if (kind === "delete") {
+      deleteCollection(c);
+    }
+  });
+
+  function createFromPage() {
+    var c = createCollection(collCreateName.value);
+    if (!c) { collCreateName.focus(); return; }
+    collCreateName.value = "";
+    renderCollections();
+    buildCollectionFilter();
+  }
+
+  if (collCreateBtn) collCreateBtn.addEventListener("click", createFromPage);
+
+  document.addEventListener("click", function (e) {
+    var go = e.target.closest("[data-goto]");
+    if (go) setPage(go.dataset.goto);
+  });
+  if (collCreateName) collCreateName.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); createFromPage(); }
+  });
+
   /* ------------------------------------------------------------- quiz page */
   var quizCard = document.getElementById("quiz-card");
   var quizEmpty = document.getElementById("quiz-empty");
@@ -1097,11 +1412,13 @@
   var quizModeEl = document.querySelector(".quiz-mode");
   var filterStatusEl = document.getElementById("filter-status");
   var filterLevelEl = document.getElementById("filter-level");
+  var filterCollEl = document.getElementById("filter-coll");
 
   var quiz = { queue: [], pos: 0, revealed: false };
   var quizMode = "recognize";      /* recognize | writing | mixed */
   var quizStatusFilter = "all";    /* all | learning | known */
   var quizLevels = [];             /* empty = every level */
+  var quizCollection = "";         /* "" = every word */
 
   function shuffle(list) {
     for (var i = list.length - 1; i > 0; i--) {
@@ -1118,6 +1435,34 @@
       html += '<button data-lv="' + lv.n + '">' + lv.label + "</button>";
     });
     filterLevelEl.innerHTML = html;
+  }
+
+  function buildCollectionFilter() {
+    if (!filterCollEl) return;
+    var html = '<span class="filter-label">Collection</span>';
+    if (!allCollections().length) {
+      html += '<button data-coll="" class="is-on" disabled>None yet</button>';
+    } else {
+      html += '<button data-coll=""' + (quizCollection ? "" : ' class="is-on"') + '>All</button>';
+      allCollections().forEach(function (c) {
+        html += '<button data-coll="' + c.id + '"' +
+          (quizCollection === c.id ? ' class="is-on"' : "") + '></button>';
+      });
+    }
+    filterCollEl.innerHTML = html;
+
+    /* names may contain anything, so fill them in as text */
+    var btns = filterCollEl.querySelectorAll("[data-coll]");
+    for (var i = 0; i < btns.length; i++) {
+      var id = btns[i].dataset.coll;
+      if (!id) continue;
+      var c = collectionById(id);
+      btns[i].textContent = c ? c.name : "?";
+    }
+  }
+
+  function activeCollection() {
+    return quizCollection ? collectionById(quizCollection) : null;
   }
 
   function levelLabel() {
@@ -1139,6 +1484,10 @@
     for (i = 0; i < btns.length; i++) {
       btns[i].classList.toggle("is-on", btns[i].dataset.status === quizStatusFilter);
     }
+    btns = filterCollEl.querySelectorAll("[data-coll]");
+    for (i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("is-on", btns[i].dataset.coll === quizCollection);
+    }
     btns = filterLevelEl.querySelectorAll("[data-lv]");
     for (i = 0; i < btns.length; i++) {
       var lv = +btns[i].dataset.lv;
@@ -1152,6 +1501,7 @@
       m = localStorage.getItem("hsk3.quizmode") || "recognize";
       st = localStorage.getItem("hsk3.quizstatus") || "all";
       levels = JSON.parse(localStorage.getItem("hsk3.quizlevels") || "[]");
+      quizCollection = localStorage.getItem("hsk3.quizcoll") || "";
     } catch (e) {}
     if (["recognize", "writing", "mixed"].indexOf(m) === -1) m = "recognize";
     if (["all", "learning", "known"].indexOf(st) === -1) st = "all";
@@ -1161,6 +1511,8 @@
     quizMode = m;
     quizStatusFilter = st;
     quizLevels = levels;
+    if (quizCollection && !collectionById(quizCollection)) quizCollection = "";
+    buildCollectionFilter();
     syncQuizUI();
   }
 
@@ -1169,12 +1521,14 @@
       localStorage.setItem("hsk3.quizmode", quizMode);
       localStorage.setItem("hsk3.quizstatus", quizStatusFilter);
       localStorage.setItem("hsk3.quizlevels", JSON.stringify(quizLevels));
+      localStorage.setItem("hsk3.quizcoll", quizCollection);
     } catch (e) {}
   }
 
   function matchesStatus(st) {
     if (quizStatusFilter === "learning") return st === 3;
     if (quizStatusFilter === "known") return st === 1;
+    if (activeCollection()) return true;       /* a collection already chose the words */
     return st === 1 || st === 3 || st === 4;   /* every marked card, never unknown */
   }
 
@@ -1197,6 +1551,16 @@
     var btn = e.target.closest("[data-status]");
     if (!btn || btn.dataset.status === quizStatusFilter) return;
     quizStatusFilter = btn.dataset.status;
+    syncQuizUI();
+    saveQuizPrefs();
+    startQuiz();
+  });
+
+  filterCollEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-coll]");
+    if (!btn || btn.disabled) return;
+    if ((btn.dataset.coll || "") === quizCollection) return;
+    quizCollection = btn.dataset.coll || "";
     syncQuizUI();
     saveQuizPrefs();
     startQuiz();
@@ -1229,19 +1593,35 @@
     var where = quizLevels.length ? " at " + levelLabel() : "";
     quizCard.hidden = true;
     quizEmpty.hidden = false;
+    var coll = activeCollection();
     quizEmptyTitle.textContent = "Nothing to quiz on";
-    quizEmptyText.innerHTML = "There are no <b>" + label + "</b> words" + where +
-      ". Mark some on the map, or widen the filters.";
+    quizEmptyText.innerHTML = coll
+      ? "The collection <b></b> has no words that match these filters."
+      : "There are no <b>" + label + "</b> words" + where +
+        ". Mark some on the map, or widen the filters.";
+    if (coll) quizEmptyText.querySelector("b").textContent = coll.name;
     quizEmptyBtn.textContent = "Go to the map";
   }
 
   function startQuiz() {
     var pool = [];
-    for (var i = 0; i < N; i++) {
-      if (!hz[i]) continue;
-      if (quizLevels.length && quizLevels.indexOf(levelOf[i]) === -1) continue;
-      if (!matchesStatus(state[i])) continue;
-      pool.push({ i: i, t: directionFor() });
+    var coll = activeCollection();
+
+    if (coll) {
+      for (var k = 0; k < coll.items.length; k++) {
+        var ci = coll.items[k];
+        if (!hz[ci]) continue;
+        if (quizLevels.length && quizLevels.indexOf(levelOf[ci]) === -1) continue;
+        if (!matchesStatus(state[ci])) continue;
+        pool.push({ i: ci, t: directionFor() });
+      }
+    } else {
+      for (var i = 0; i < N; i++) {
+        if (!hz[i]) continue;
+        if (quizLevels.length && quizLevels.indexOf(levelOf[i]) === -1) continue;
+        if (!matchesStatus(state[i])) continue;
+        pool.push({ i: i, t: directionFor() });
+      }
     }
     shuffle(pool);
 
@@ -1397,6 +1777,10 @@
 
     try {
       buildLevelFilter();
+      buildPresets();
+      loadCollections();
+      renderCollections();
+      buildCollectionFilter();
       applyQuizPrefs();
     } catch (e) {}
 

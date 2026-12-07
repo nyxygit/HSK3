@@ -59,6 +59,9 @@
   <button class="rail-btn" data-page="quiz" data-label="Quiz" aria-label="Quiz">
     <span class="rail-ico">测</span>
   </button>
+  <button class="rail-btn" data-page="collections" data-label="Collections" aria-label="Collections">
+    <span class="rail-ico">集</span>
+  </button>
 </nav>
 
 <main id="stage" class="page">
@@ -119,6 +122,9 @@
         <div class="filter-row" id="filter-level" role="group" aria-label="Filter by HSK level">
           <span class="filter-label">Level</span>
         </div>
+        <div class="filter-row" id="filter-coll" role="group" aria-label="Filter by collection">
+          <span class="filter-label">Collection</span>
+        </div>
       </div>
 
       <div class="quiz-card" id="quiz-card" role="button" tabindex="0" aria-label="Quiz card — tap to reveal" hidden>
@@ -157,6 +163,28 @@
   </div>
 </section>
 
+<!-- ------------------------------------------------------------------ collections -->
+<section id="page-collections" class="page" aria-labelledby="coll-title">
+  <div class="page-inner">
+    <header class="page-head">
+      <h1 id="coll-title">Collections <span class="zh">集</span></h1>
+      <p>Group the words you want to work on. Open any card on the map and use
+        <b>Add to collection</b>, then quiz a collection from the Quiz tab.</p>
+      <div class="coll-new-row">
+        <input id="coll-create-name" type="text" placeholder="New collection name…" maxlength="40" autocomplete="off">
+        <button class="btn btn-primary" id="coll-create-btn">Create collection</button>
+      </div>
+    </header>
+    <div class="coll-grid" id="coll-grid"></div>
+    <div class="coll-empty" id="coll-empty" hidden>
+      <div class="quiz-empty-ico">集</div>
+      <h2>No collections yet</h2>
+      <p>Create one above, or add words straight from a card on the map.</p>
+      <button class="btn btn-primary" data-goto="map">Go to the map</button>
+    </div>
+  </div>
+</section>
+
 <div class="focus" id="focus" hidden>
   <div class="focus-backdrop" data-close></div>
   <div class="focus-card" role="dialog" aria-modal="true" aria-labelledby="focus-hz" tabindex="-1">
@@ -171,11 +199,26 @@
       <button data-mark="1" class="mk mk-known">Known</button>
       <button data-mark="4" class="mk mk-mastered">Mastered</button>
     </div>
+
+    <div class="focus-coll">
+      <button class="focus-coll-btn" id="focus-coll-btn" aria-expanded="false">
+        <span class="plus">+</span> Add to collection
+      </button>
+      <div class="focus-coll-panel" id="focus-coll-panel" hidden>
+        <div class="coll-list" id="coll-list"></div>
+        <div class="coll-new">
+          <input id="coll-new-name" type="text" placeholder="New collection…" maxlength="40" autocomplete="off">
+          <button id="coll-new-add" type="button">Create</button>
+        </div>
+      </div>
+    </div>
+
     <div class="focus-pos" id="focus-pos"></div>
   </div>
 </div>
 
 <script src="data.js"></script>
+<script src="presets.js"></script>
 <script src="defs.js"></script>
 <script src="radicals.js"></script>
 <script src="app.js"></script>

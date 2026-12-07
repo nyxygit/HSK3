@@ -41,6 +41,42 @@ Zooming is level-of-detail: far out, cards are drawn as plain colour blocks
 zoom in, hanzi appear, then pinyin. Only the cards inside the viewport are
 painted, so panning and zooming stay smooth over the whole 11,000-card map.
 
+## Collections
+
+Group words into your own sets — a lesson, a chapter, whatever you are working on.
+
+- **Add**: open a card on the map and press **+ Add to collection** under the status
+  buttons. The panel lists every collection with a tick; click one to add or remove
+  the card, or type a name in the box at the bottom to create a collection on the spot.
+- **Manage**: the **集 Collections** page lists them all. Create new ones at the top,
+  click a word chip to remove it, and use **Rename** / **Delete** on each card.
+- **Quiz**: the Quiz tab has a **Collection** filter row — pick one and the quiz draws
+  only from those words. Status and level filters still narrow the pool inside it,
+  and a collection overrides the usual "marked only" rule, so even an unmarked word
+  in a collection can be quizzed.
+
+A word can live in several collections at once. Collections are stored in
+`localStorage` under `hsk3.coll.v1`, so they survive a reload but are local to the
+browser (clearing site data removes them).
+
+### Built-in collections
+
+Three read-only collections are always present: **Top 100**, **Top 500** and
+**Top 1000**. They hold the most frequent characters, in frequency order, limited
+to characters that exist as a **single-character card** in this vocabulary (one
+card per character, the first one found). Not every frequent character is an HSK
+word on its own, so the sets come out at **93 / 395 / 707** cards.
+
+They cannot be renamed or deleted, their words cannot be removed, and they do not
+appear in the "Add to collection" list - only in the quiz filter and on the
+collections page. They are generated into `presets.js` by
+`tools/build_presets.py` from `tools/data/hanziDB.csv` (Jun Da's Modern Chinese
+Character Frequency List, simplified). The page the list was originally requested
+from, [hanzicraft.com/lists/frequency](https://hanzicraft.com/lists/frequency),
+was behind a Cloudflare challenge while this was built, so the standard Jun Da
+ranking is used instead; swapping lists only means replacing that CSV and
+re-running the script.
+
 ## Radicals
 
 All **239 radicals** from the [strokeorder.com radical
@@ -83,6 +119,7 @@ Two filter rows narrow the pool for whichever tab is active:
   mastered; unknown cards never appear).
 - **Level** — All, or any combination of levels (tap 2 and 3 to quiz only those,
   tap All to clear).
+- **Collection** — All, or one of your collections (see above).
 
 The card itself is the button: **"Tap to reveal"** flips it, and a second tap moves
 to the next card. `Enter` / `space` do the same. Once revealed, a row of four
